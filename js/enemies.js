@@ -835,7 +835,7 @@ function bossTick(e, dt) {
       e.tm = 0;
       shake = Math.max(shake, 6);
       SFX.slam();
-      fx.push({ k: 'ring', x: e.x, y: e.y, r: 30, w: 3, life: .3, max: .3, col: '#b46cff' });
+      fx.push({ k: 'ring', x: e.x, y: e.y, r: 30, w: 3, life: .3, max: .3, col: '#ff8a2a' });
     }
     if (e.tm <= 0) {
       e.s2 = 'rest';
@@ -868,7 +868,7 @@ function bossFx(dt) {
     else
       SFX.boom(h.r);
     bossImpact(h);
-    fx.push({ k: 'ring', x: h.x, y: h.y, r: h.r, w: 3, life: .3, max: .3, col: '#b46cff' });
+    fx.push({ k: 'ring', x: h.x, y: h.y, r: h.r, w: 3, life: .3, max: .3, col: '#ff8a2a' });
     shake = Math.max(shake, h.big ? 7 : 3);
     if (p.dead <= 0 && Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.r)
       hurt(h.d);

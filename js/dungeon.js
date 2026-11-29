@@ -2120,3 +2120,76 @@ upd = function (dt) {
     try { tick(); } catch (e) { }
   };
 })();
+/* ===== SERANGAN BATU -> BOLA API (bos & mini bos di dungeon lava) =====
+   Proyektil dengan flag b.rock digambar ulang sebagai bola api saat lavaOn().
+   Hitbox, damage, dan kecepatan TIDAK diubah (itu ada di main.js / file bos).
+   Di dungeon lain batu tetap seperti semula. */
+(function () {
+  const TAU = Math.PI * 2;
+  const _drawRock = typeof drawRock == 'function' ? drawRock : null;
+  const _rockTrail = typeof rockTrail == 'function' ? rockTrail : null;
+  const _rockBreak = typeof rockBreak == 'function' ? rockBreak : null;
+
+  drawRock = function (b) {
+    if (!lavaOn()) return _drawRock && _drawRock(b);
+    const a = Math.atan2(b.vy, b.vx), rr = Math.max(5, (b.r || 5) + 2), fl = Math.sin(t * 30 + b.x * .1) * .12;
+    g.save();
+    g.translate(b.x, b.y);
+    /* bayangan di tanah */
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.beginPath(); g.ellipse(2, rr + 3, rr * .9, rr * .35, 0, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'lighter';
+    /* halo panas */
+    const hl = g.createRadialGradient(0, 0, 0, 0, 0, rr * 3.2);
+    hl.addColorStop(0, 'rgba(255,150,40,.45)');
+    hl.addColorStop(1, 'rgba(255,60,10,0)');
+    g.fillStyle = hl;
+    g.fillRect(-rr * 3.2, -rr * 3.2, rr * 6.4, rr * 6.4);
+    /* ekor api (lidah api berkibar ke belakang) */
+    g.rotate(a);
+    for (let i = 0; i < 4; i++) {
+      const L = rr * (3 + i * .5) * (1 + fl), w = rr * (1 - i * .15), oy = Math.sin(t * 22 + i * 1.9 + b.y * .05) * rr * .35;
+      const tg = g.createLinearGradient(0, 0, -L, oy);
+      tg.addColorStop(0, i % 2 ? 'rgba(255,200,70,.75)' : 'rgba(255,110,25,.7)');
+      tg.addColorStop(1, 'rgba(200,30,5,0)');
+      g.fillStyle = tg;
+      g.beginPath();
+      g.moveTo(0, -w);
+      g.quadraticCurveTo(-L * .55, oy * .6 - w * .7, -L, oy);
+      g.quadraticCurveTo(-L * .55, oy * .6 + w * .7, 0, w);
+      g.closePath();
+      g.fill();
+    }
+    g.rotate(-a);
+    /* badan bola: oranye -> kuning -> inti putih */
+    const R0 = rr * (1 + fl);
+    const bg = g.createRadialGradient(0, 0, 0, 0, 0, R0);
+    bg.addColorStop(0, '#fffbe0');
+    bg.addColorStop(.3, '#ffd34d');
+    bg.addColorStop(.7, '#ff7a1f');
+    bg.addColorStop(1, 'rgba(200,40,8,.9)');
+    g.fillStyle = bg;
+    g.beginPath(); g.arc(0, 0, R0, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(120,20,4,.8)';
+    g.lineWidth = 1;
+    g.beginPath(); g.arc(0, 0, R0, 0, TAU); g.stroke();
+    g.restore();
+  };
+
+  rockTrail = function (b) {
+    if (!lavaOn()) return _rockTrail && _rockTrail(b);
+    if (R() < .7)
+      dp.push({ k: 'p', x: b.x + (R() - .5) * 5, y: b.y + (R() - .5) * 5, vx: -b.vx * .08 + (R() - .5) * 26, vy: -b.vy * .08 + (R() - .5) * 26 - 10, life: .4, max: .4, s: 1.5 + R() * 2.5, c: R() < .5 ? '#ff7a1f' : R() < .5 ? '#ffd34d' : '#c8300f' });
+  };
+
+  rockBreak = function (b) {
+    if (!lavaOn()) return _rockBreak && _rockBreak(b);
+    fx.push({ k: 'ring', x: b.x, y: b.y, r: 10, life: .28, max: .28, col: '#ff8a2a' });
+    for (let i = 0; i < 14; i++) {
+      const an = R() * TAU, sp = 40 + R() * 90;
+      dp.push({ k: 'p', x: b.x, y: b.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 15, life: .45 + R() * .3, max: .75, s: 2 + R() * 2.5, c: ['#fff0a0', '#ffd34d', '#ff7a1f', '#c8300f'][i % 4] });
+    }
+    try { if (typeof pfire == 'function') pfire(b.x, b.y, 22); } catch (e) { }
+  };
+})();

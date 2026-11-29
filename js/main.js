@@ -157,6 +157,7 @@ const SFX = (() => {
     try { swPrep(); } catch (e) { }
     try { dgPrep(); } catch (e) { }
     try { bwPrep(); } catch (e) { }
+    try { bhPrep(); } catch (e) { }
     if (wg && wg.out)
       wg.out.gain.value = 1.1 * xv;
     mu = ac.createGain();
@@ -1467,17 +1468,31 @@ const SFX = (() => {
      Jika MP3 gagal dimuat, otomatis kembali ke suara sintetis lama. */
   const BH_SND = 'assets/audio/sound_ultimate_staff.mp3', BH_GAIN = 1;
   let bhBuf = null, bhState = 0, bhSrc = null, BHM = 0;
+  let bhA = null, bhAok = 0;
+  function bhFail() {
+    bhState = 3;
+    try { console.warn('[SFX] Gagal memuat ' + BH_SND + ' via fetch (file:// atau path salah?). Memakai fallback <audio>.'); } catch (e) { }
+    try {
+      if (!bhA) { bhA = new Audio(BH_SND); bhA.preload = 'auto'; bhA.oncanplaythrough = () => { bhAok = 1; }; bhA.onerror = () => { bhAok = 0; }; bhA.onended = () => { BHM = 0; }; bhA.load(); }
+    } catch (e) { }
+  }
   function bhPrep() {
     if (bhState || !ac)
       return;
     bhState = 1;
     fetch(BH_SND).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
-      .then(b => ac.decodeAudioData(b, x => { bhBuf = x; bhState = 2; }, () => { bhState = 3; }))
-      .catch(() => { bhState = 3; });
+      .then(b => ac.decodeAudioData(b, x => { bhBuf = x; bhState = 2; }, () => { bhFail(); }))
+      .catch(() => { bhFail(); });
   }
   function bhPlay() {
-    if (!ac || !on || !bhBuf)
+    if (!ac || !on)
       return false;
+    if (!bhBuf) {
+      if (bhState == 3 && bhA && bhAok) {
+        try { bhA.volume = Math.min(1, .6 * xv * BH_GAIN); bhA.currentTime = 0; const q = bhA.play(); if (q && q.catch) q.catch(() => { BHM = 0; }); BHM = 1; return true; } catch (e) { return false; }
+      }
+      return false;
+    }
     try {
       if (bhSrc) { try { bhSrc.stop(); } catch (e) { } }
       const s = ac.createBufferSource(), g = ac.createGain();
@@ -1485,6 +1500,7 @@ const SFX = (() => {
       g.gain.value = BH_GAIN * xv;
       s.connect(g);
       g.connect(mg);
+      s.onended = () => { if (bhSrc === s) BHM = 0; };
       s.start();
       bhSrc = s;
       BHM = 1;
@@ -1495,7 +1511,7 @@ const SFX = (() => {
   }
   [OLDM, NEWM].forEach(M => {
     const o = { bhOpen: M.bhOpen, bhPulse: M.bhPulse, bhCollapse: M.bhCollapse, bhBlast: M.bhBlast };
-    M.bhOpen = function () { bhPrep(); BHM = 0; if (bhPlay()) return; return o.bhOpen.apply(this, arguments); };
+    M.bhOpen = function () { bhPrep(); BHM = 0; const ok = bhPlay(); try { msg(ok ? '[DEBUG SFX] Ulti Staff: MP3 dimainkan' : '[DEBUG SFX] Ulti Staff: MP3 BELUM siap (state=' + bhState + '), pakai suara lama'); } catch (e) { } if (ok) return; return o.bhOpen.apply(this, arguments); };
     M.bhPulse = function () { if (BHM) return; return o.bhPulse.apply(this, arguments); };
     M.bhCollapse = function () { if (BHM) return; return o.bhCollapse.apply(this, arguments); };
     M.bhBlast = function () { if (BHM) return; return o.bhBlast.apply(this, arguments); };
@@ -16732,7 +16748,7 @@ if ('serviceWorker' in navigator) {
       }
 
       // Cek pembaruan ke server setiap kali aplikasi dibuka
-      reg.update().catch(() => {});
+      reg.update().catch(() => { });
 
       // Ketika update baru ditemukan
       reg.addEventListener('updatefound', function () {
